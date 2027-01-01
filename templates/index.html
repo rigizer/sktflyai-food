@@ -27,33 +27,19 @@
 
 <!-- Mobile View (d-lg-none) -->
 <div class="d-lg-none">
-    <h2 class="text-center mb-3" id="mobile-date-title"></h2>
-    <div class="d-flex justify-content-between mb-2">
-        <a href="#" id="mobile-prev-week" class="btn btn-sm btn-outline-secondary">« 전주</a>
-        <a href="#" id="mobile-prev-day" class="btn btn-sm btn-outline-primary">‹ 전일</a>
-        <input type="date" id="mobile-date-picker" class="form-control form-control-sm" style="width: auto;">
-        <a href="#" id="mobile-next-day" class="btn btn-sm btn-outline-primary">다음일 ›</a>
-        <a href="#" id="mobile-next-week" class="btn btn-sm btn-outline-secondary">다음주 »</a>
+    <div class="day-pick">
+        <h2 class="day-title" id="mobile-date-title"></h2>
+        <i class="bi bi-calendar3" aria-hidden="true"></i>
+        <input type="date" id="mobile-date-picker" aria-label="날짜 선택">
     </div>
-
-    <div class="card mb-3">
-        <div class="card-header">아침</div>
-        <div class="card-body">
-            <p class="card-text" id="mobile-breakfast"></p>
-        </div>
+    <div class="day-nav">
+        <a href="#" id="mobile-prev-week" class="nav-btn">« 전주</a>
+        <a href="#" id="mobile-prev-day" class="nav-btn">‹ 전일</a>
+        <a href="#" id="mobile-next-day" class="nav-btn">다음일 ›</a>
+        <a href="#" id="mobile-next-week" class="nav-btn">다음주 »</a>
     </div>
-    <div class="card mb-3">
-        <div class="card-header">점심</div>
-        <div class="card-body">
-            <p class="card-text" id="mobile-lunch"></p>
-        </div>
-    </div>
-    <div class="card mb-3">
-        <div class="card-header">저녁</div>
-        <div class="card-body">
-            <p class="card-text" id="mobile-dinner"></p>
-        </div>
-    </div>
+    <div class="day-strip" id="mobile-week"></div>
+    <dl class="day-list" id="mobile-menu"></dl>
 </div>
 {% endblock %}
 
@@ -105,9 +91,8 @@ document.addEventListener('DOMContentLoaded', function() {
 
     const mobileDateTitle = document.getElementById('mobile-date-title');
     const mobileDatePicker = document.getElementById('mobile-date-picker');
-    const mobileBreakfast = document.getElementById('mobile-breakfast');
-    const mobileLunch = document.getElementById('mobile-lunch');
-    const mobileDinner = document.getElementById('mobile-dinner');
+    const mobileWeek = document.getElementById('mobile-week');
+    const mobileMenu = document.getElementById('mobile-menu');
     const mobilePrevWeek = document.getElementById('mobile-prev-week');
     const mobileNextWeek = document.getElementById('mobile-next-week');
     const mobilePrevDay = document.getElementById('mobile-prev-day');
@@ -162,13 +147,31 @@ document.addEventListener('DOMContentLoaded', function() {
 
             // --- Update Mobile View ---
             const f_date = data.view_date_formatted;
-            mobileDateTitle.textContent = `${f_date.year}년 ${f_date.month}월 ${f_date.day}일 (${f_date.day_name})`;
+            mobileDateTitle.textContent = `${f_date.year}년 ${f_date.month}월 ${f_date.day}일 (${getDayName(data.view_date)})`;
+            if (data.view_date === today) {
+                mobileDateTitle.append(createElement('span', 'today-text', '오늘'));
+            }
             mobileDatePicker.value = data.view_date;
-            
-            mobileBreakfast.innerHTML = data.today_menu.breakfast.replace(/\\n/g, '<br>');
-            mobileLunch.innerHTML = data.today_menu.lunch.replace(/\\n/g, '<br>');
-            mobileDinner.innerHTML = data.today_menu.dinner.replace(/\\n/g, '<br>');
-            
+
+            mobileWeek.replaceChildren(...data.week_dates.map(day => {
+                const button = createElement('button', '', getDayName(day.iso) + (day.iso === today ? ' 오늘' : ''));
+                button.type = 'button';
+                button.dataset.date = day.iso;
+                if (day.iso === data.view_date) {
+                    button.setAttribute('aria-current', 'date');
+                }
+                button.append(createElement('b', '', day.day));
+                button.addEventListener('click', handleNavClick);
+                return button;
+            }));
+
+            mobileMenu.replaceChildren(...meals.map(([key, label]) => {
+                const row = createElement('div');
+                const menu = createElement('dd');
+                menu.append(createMenu(data.today_menu[key]));
+                row.append(createElement('dt', '', label), menu);
+                return row;
+            }));
 
             // --- Update Navigation Links ---
             pcPrevWeek.dataset.date = data.nav_dates.prev_week;
@@ -199,6 +202,15 @@ document.addEventListener('DOMContentLoaded', function() {
     mobileNextWeek.addEventListener('click', handleNavClick);
     mobilePrevDay.addEventListener('click', handleNavClick);
     mobileNextDay.addEventListener('click', handleNavClick);
+
+    // 날짜 제목 어디를 눌러도 달력 열기
+    mobileDatePicker.addEventListener('click', function() {
+        try {
+            mobileDatePicker.showPicker();
+        } catch (error) {
+            // showPicker 미지원 브라우저는 기본 동작 사용
+        }
+    });
 
     mobileDatePicker.addEventListener('change', function(e) {
         updateMenu(e.target.value);

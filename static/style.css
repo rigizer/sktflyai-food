@@ -225,3 +225,140 @@ body {
     border-radius: 6px;
     pointer-events: none;
 }
+
+/* 식단 화면 - 모바일 일간 */
+.day-pick {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    margin-top: 4px;
+}
+
+.day-pick .bi {
+    color: var(--menu-sub);
+    font-size: 18px;
+}
+
+.day-pick input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    cursor: pointer;
+}
+
+.day-pick:focus-within {
+    border-radius: 4px;
+    outline: 2px solid var(--menu-accent);
+    outline-offset: 2px;
+}
+
+.day-title {
+    margin: 0;
+    font-size: 26px;
+    font-weight: 700;
+    line-height: 1.2;
+    letter-spacing: -.02em;
+}
+
+.today-text {
+    margin-left: .5em;
+    color: var(--menu-accent);
+    font-size: max(.6em, 13px);
+    font-weight: 600;
+    letter-spacing: 0;
+}
+
+.day-nav {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+    margin: 8px 0 12px;
+}
+
+.day-nav .nav-btn {
+    padding: 0 4px;
+}
+
+.day-strip {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    border-top: 1px solid var(--menu-line);
+}
+
+.day-strip button {
+    padding: 8px 0 10px;
+    border: 0;
+    background: none;
+    color: var(--menu-sub);
+    font-size: 13px;
+    line-height: 1.35;
+}
+
+.day-strip b {
+    display: block;
+    color: var(--bs-body-color);
+    font-size: 18px;
+    font-weight: 600;
+}
+
+.day-strip [aria-current] {
+    background: var(--menu-accent);
+}
+
+.day-strip [aria-current],
+.day-strip [aria-current] b {
+    color: var(--menu-on-accent);
+}
+
+.day-list {
+    margin: 0;
+    border-top: 2px solid var(--menu-rule);
+}
+
+.day-list > div {
+    display: grid;
+    grid-template-columns: 64px minmax(0, 1fr);
+    padding: 16px 0;
+}
+
+.day-list > div + div {
+    border-top: 1px solid var(--menu-line);
+}
+
+.day-list dt {
+    font-size: 16px;
+    font-weight: 600;
+    line-height: 28px;
+}
+
+.day-list dd {
+    margin: 0;
+}
+
+.day-list ul {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+    column-gap: 12px;
+}
+
+.day-list li,
+.day-list .no-menu {
+    font-size: 17px;
+    line-height: 28px;
+}
+
+.day-list li:first-child {
+    grid-column: 1 / -1;
+    margin-bottom: 2px;
+    font-size: 20px;
+}
+
+@media (max-width: 379.98px) {
+    .day-title {
+        font-size: 21px;
+    }
+}
