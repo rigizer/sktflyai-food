@@ -27,3 +27,201 @@ body {
     flex: 1;
 }
 
+/* 식단 화면 */
+.menu-page {
+    --bs-body-bg: #fff;
+    --bs-body-color: #17181a;
+    --menu-sub: #5c6066;
+    --menu-line: #dfe1e4;
+    --menu-rule: #17181a;
+    --menu-hover: #f1f2f3;
+    --menu-accent: #0a6650;
+    --menu-on-accent: #fff;
+    font-variant-numeric: tabular-nums;
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+}
+
+[data-bs-theme=dark] .menu-page {
+    --bs-body-bg: #17181a;
+    --bs-body-color: #f0f0ee;
+    --menu-sub: #a5a9af;
+    --menu-line: #34373b;
+    --menu-rule: #8d9197;
+    --menu-hover: #26282b;
+    --menu-accent: #74d0b1;
+    --menu-on-accent: #0c1f19;
+}
+
+.menu-page .container {
+    display: flex;
+    flex-direction: column;
+}
+
+.menu-page .brand {
+    color: inherit;
+    font-size: 17px;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.menu-page footer {
+    margin-top: auto !important;
+    padding-top: 32px !important;
+    border: 0 !important;
+    color: var(--menu-sub) !important;
+    font-size: 13px;
+}
+
+.menu-page footer a {
+    color: inherit;
+}
+
+.menu-page :focus-visible {
+    outline: 2px solid var(--menu-accent);
+    outline-offset: 2px;
+}
+
+.nav-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    min-height: 44px;
+    padding: 0 16px;
+    border: 1px solid var(--menu-line);
+    border-radius: 6px;
+    color: inherit;
+    font-size: 15px;
+    font-weight: 500;
+    text-decoration: none;
+    white-space: nowrap;
+}
+
+.nav-btn:hover {
+    background: var(--menu-hover);
+}
+
+.menu-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.menu-list li:first-child {
+    font-weight: 700;
+}
+
+.menu-note {
+    margin: 0;
+    white-space: pre-wrap;
+}
+
+.no-menu {
+    color: var(--menu-sub);
+}
+
+/* 식단 화면 - PC 주간표 */
+.week-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin: 20px 0 24px;
+}
+
+.week-bar h2 {
+    margin: 0;
+    font-size: 30px;
+    font-weight: 700;
+    letter-spacing: -.02em;
+}
+
+.week-wrap {
+    --meal-col: 72px;
+    position: relative;
+}
+
+.week {
+    width: 100%;
+    table-layout: fixed;
+    border-collapse: collapse;
+}
+
+.week .meal-col {
+    width: var(--meal-col);
+}
+
+.week th,
+.week td {
+    padding: 18px 8px 20px 16px;
+    text-align: left;
+    vertical-align: top;
+}
+
+.week thead {
+    border-bottom: 2px solid var(--menu-rule);
+}
+
+.week thead th {
+    padding-block: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.week .day {
+    display: block;
+    font-size: 20px;
+    line-height: 1.5;
+}
+
+.week .date {
+    display: block;
+    color: var(--menu-sub);
+    font-size: 14px;
+    font-weight: 400;
+}
+
+.week tbody tr + tr > * {
+    border-top: 1px solid var(--menu-line);
+}
+
+.week tbody th {
+    padding-left: 0;
+    font-size: 16px;
+    font-weight: 600;
+    line-height: 26px;
+}
+
+.week li {
+    font-size: 16px;
+    line-height: 26px;
+}
+
+.week li:first-child {
+    font-size: 17px;
+}
+
+.today-badge {
+    display: inline-block;
+    padding: 2px 7px;
+    border-radius: 4px;
+    background: var(--menu-accent);
+    color: var(--menu-on-accent);
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.4;
+    vertical-align: 2px;
+}
+
+/* 오늘 열 테두리. 표 위에 겹쳐 그려 칸 크기를 바꾸지 않는다 */
+.today-frame {
+    --day-col: calc((100% - var(--meal-col)) / 5);
+    position: absolute;
+    top: -4px;
+    bottom: -4px;
+    left: calc(var(--meal-col) + var(--day-col) * var(--day-index) - 4px);
+    width: calc(var(--day-col) + 8px);
+    border: 3.5px solid var(--menu-accent);
+    border-radius: 6px;
+    pointer-events: none;
+}

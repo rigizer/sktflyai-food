@@ -1,26 +1,27 @@
 {% extends "base.html" %}
 {% block title %}학식 메뉴{% endblock %}
 
+{% block body_attrs %} class="menu-page"{% endblock %}
+
 {% block content %}
-<header class="pb-3 mb-4 border-bottom">
-    <a href="/" class="d-flex align-items-center text-body-emphasis text-decoration-none">
-        <span class="fs-4">오늘의 학식</span>
-    </a>
+<header>
+    <a href="/" class="brand">오늘의 학식</a>
 </header>
 
 <!-- PC View (d-none d-lg-block) -->
 <div class="d-none d-lg-block">
-    <div class="d-flex justify-content-between align-items-center mb-3">
-        <div>
-            <a href="#" id="pc-prev-week" class="btn btn-outline-secondary"><i class="bi bi-arrow-left"></i> 이전 주</a>
-        </div>
-        <h2 class="mb-0" id="pc-week-title"></h2>
-        <div>
-            <a href="#" id="pc-next-week" class="btn btn-outline-secondary">다음 주 <i class="bi bi-arrow-right"></i></a>
-        </div>
+    <div class="week-bar">
+        <a href="#" id="pc-prev-week" class="nav-btn"><i class="bi bi-arrow-left"></i> 이전 주</a>
+        <h2 id="pc-week-title"></h2>
+        <a href="#" id="pc-next-week" class="nav-btn">다음 주 <i class="bi bi-arrow-right"></i></a>
     </div>
-    <div id="pc-menu-cards" class="row row-cols-1 row-cols-md-5 g-4">
-        <!-- JS will populate this -->
+    <div class="week-wrap">
+        <table class="week">
+            <colgroup><col class="meal-col"><col><col><col><col><col></colgroup>
+            <thead id="pc-week-head"></thead>
+            <tbody id="pc-week-body"></tbody>
+        </table>
+        <div id="pc-today-frame" class="today-frame" hidden></div>
     </div>
 </div>
 
@@ -62,13 +63,43 @@ document.addEventListener('DOMContentLoaded', function() {
     let currentViewDate = '{{ view_date.isoformat() }}';
 
     const weekdayMap = ['월', '화', '수', '목', '금', '토', '일'];
+    const meals = [['breakfast', '아침'], ['lunch', '점심'], ['dinner', '저녁']];
 
     // 2027-01-01 -> 2027.01.01
     const formatDate = iso => iso.replace(/-/g, '.');
 
+    const getDayName = iso => weekdayMap[(new Date(iso).getUTCDay() + 6) % 7];
+
+    // 서버와 접속 기기의 시간대와 관계없이 한국 시간(UTC+9)의 오늘
+    const getToday = () => new Date(Date.now() + 9 * 60 * 60 * 1000).toISOString().slice(0, 10);
+
+    const createElement = (tag, className, text) => {
+        const element = document.createElement(tag);
+        if (className) element.className = className;
+        if (text !== undefined) element.textContent = text;
+        return element;
+    };
+
+    // 첫 줄은 대표 메뉴로 굵게 표시하고, 미등록('-')과 미운영은 흐리게 표시
+    const createMenu = menu => {
+        const text = (menu || '').replace(/\\n|\r\n/g, '\n').trim();
+        if (/\n\s*\n/.test(text)) {
+            return createElement('p', 'menu-note', text); // 빈 줄로 문단을 나눈 안내 글은 그대로 표시
+        }
+        const items = text.split('\n').map(item => item.trim()).filter(Boolean);
+        if (items.length === 0 || (items.length === 1 && ['-', '미운영'].includes(items[0]))) {
+            return createElement('span', 'no-menu', items[0] || '-');
+        }
+        const list = createElement('ul', 'menu-list');
+        list.append(...items.map(item => createElement('li', '', item)));
+        return list;
+    };
+
     // --- DOM Elements ---
     const pcWeekTitle = document.getElementById('pc-week-title');
-    const pcMenuCards = document.getElementById('pc-menu-cards');
+    const pcWeekHead = document.getElementById('pc-week-head');
+    const pcWeekBody = document.getElementById('pc-week-body');
+    const pcTodayFrame = document.getElementById('pc-today-frame');
     const pcPrevWeek = document.getElementById('pc-prev-week');
     const pcNextWeek = document.getElementById('pc-next-week');
 
@@ -97,30 +128,37 @@ document.addEventListener('DOMContentLoaded', function() {
             const firstDay = data.week_dates[0];
             const lastDay = data.week_dates[data.week_dates.length - 1];
             pcWeekTitle.textContent = `${formatDate(firstDay.iso)} ~ ${formatDate(lastDay.iso)}`;
-            
-            pcMenuCards.innerHTML = ''; // Clear old cards
-            data.week_dates.forEach(day => {
-                const menu = data.weekly_menu[day.iso];
-                const cardHtml = `
-                    <div class="col">
-                        <div class="card h-100">
-                            <div class="card-header text-center text-nowrap px-0">
-                                <h5 class="mb-0">${formatDate(day.iso)} (${day.day_name})</h5>
-                            </div>
-                            <div class="card-body">
-                                <h6 class="card-subtitle mb-2 text-muted">아침</h6>
-                                <p class="card-text">${menu.breakfast.replace(/\\n/g, '<br>')}</p>
-                                <hr>
-                                <h6 class="card-subtitle mb-2 text-muted">점심</h6>
-                                <p class="card-text">${menu.lunch.replace(/\\n/g, '<br>')}</p>
-                                <hr>
-                                <h6 class="card-subtitle mb-2 text-muted">저녁</h6>
-                                <p class="card-text">${menu.dinner.replace(/\\n/g, '<br>')}</p>
-                            </div>
-                        </div>
-                    </div>`;
-                pcMenuCards.insertAdjacentHTML('beforeend', cardHtml);
-            });
+
+            const today = getToday();
+
+            const headRow = createElement('tr');
+            headRow.append(createElement('td'), ...data.week_dates.map(day => {
+                const th = createElement('th');
+                th.scope = 'col';
+                const name = createElement('span', 'day', getDayName(day.iso));
+                if (day.iso === today) {
+                    name.append(' ', createElement('span', 'today-badge', '오늘'));
+                }
+                th.append(name, createElement('span', 'date', formatDate(day.iso)));
+                return th;
+            }));
+            pcWeekHead.replaceChildren(headRow);
+
+            pcWeekBody.replaceChildren(...meals.map(([key, label]) => {
+                const row = createElement('tr');
+                const th = createElement('th', '', label);
+                th.scope = 'row';
+                row.append(th, ...data.week_dates.map(day => {
+                    const td = createElement('td');
+                    td.append(createMenu(data.weekly_menu[day.iso][key]));
+                    return td;
+                }));
+                return row;
+            }));
+
+            const todayIndex = data.week_dates.findIndex(day => day.iso === today);
+            pcTodayFrame.hidden = todayIndex < 0;
+            pcTodayFrame.style.setProperty('--day-index', todayIndex);
 
             // --- Update Mobile View ---
             const f_date = data.view_date_formatted;
