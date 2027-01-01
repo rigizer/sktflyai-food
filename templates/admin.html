@@ -1,225 +1,98 @@
 {% extends "base.html" %}
 {% block title %}메뉴 관리{% endblock %}
+{% block head %}
+    <link rel="stylesheet" href="{{ url_for('static', filename='admin.css') }}">{% endblock %}
 
-{% block body_attrs %} class="admin-page"{% endblock %}
+{% block body_attrs %} class="menu-page"{% endblock %}
 
 {% block content %}
-<h1 class="mb-4">메뉴 관리</h1>
+<header class="admin-head">
+    <h1>메뉴 관리</h1>
+    <nav>
+        <a href="{{ url_for('index') }}" id="view-link">식단 화면</a>
+        <a href="{{ url_for('logout') }}" id="logout">로그아웃</a>
+    </nav>
+</header>
 
-<div class="card mb-4">
-    <div class="card-header">
-        메뉴 추가/수정
+<!-- PC 주간 편집표 -->
+<div class="d-none d-lg-block">
+    <div class="week-bar">
+        <button type="button" class="nav-btn" data-move="-7"><i class="bi bi-arrow-left" aria-hidden="true"></i> 이전 주</button>
+        <div class="day-pick">
+            <h2 id="week-title"></h2>
+            <i class="bi bi-calendar3" aria-hidden="true"></i>
+            <input type="date" class="picker" min="2000-01-01" max="2099-12-31" aria-label="날짜를 골라 그 주로 이동">
+        </div>
+        <button type="button" class="nav-btn" data-move="7">다음 주 <i class="bi bi-arrow-right" aria-hidden="true"></i></button>
     </div>
-    <div class="card-body">
-        <form id="menu-form">
-            <div class="row g-3">
-                <div class="col-md-4">
-                    <label for="meal_date" class="form-label">날짜</label>
-                    <input type="date" class="form-control" id="meal_date" name="meal_date" value="{{ selected_date | default(today) }}" required>
-                </div>
-                <div class="col-md-4">
-                    <label for="meal_type" class="form-label">식사 종류</label>
-                    <select class="form-select" id="meal_type" name="meal_type" required>
-                        <option value="breakfast" {% if selected_type == 'breakfast' %}selected{% endif %}>아침</option>
-                        <option value="lunch" {% if selected_type == 'lunch' %}selected{% endif %}>점심</option>
-                        <option value="dinner" {% if selected_type == 'dinner' %}selected{% endif %}>저녁</option>
-                    </select>
-                </div>
-                <div class="col-md-12">
-                     <label for="menu" class="form-label">메뉴</label>
-                    <textarea class="form-control" id="menu" name="menu" rows="4" placeholder="메뉴를 입력하세요. (줄바꿈 가능)">{{ menu_content | default('') }}</textarea>
-                </div>
-                <div class="col-12">
-                    <button type="button" class="btn btn-primary" onclick="saveMenu()">저장</button>
-                </div>
-            </div>
-        </form>
+    <div class="hint-row">
+        <p>
+            칸을 누르면 그 자리에서 고칩니다.
+            <span><kbd>Tab</kbd> 다음 칸</span>
+            <span><kbd>Esc</kbd> 편집 닫기(내용 유지)</span>
+            <span><kbd id="save-key">Ctrl+S</kbd> 저장</span>
+            <span>표에서는 <kbd>방향키</kbd>와 <kbd>Enter</kbd></span>
+        </p>
+        <button type="button" class="nav-btn weekend">토·일 표시</button>
+    </div>
+    <div class="week-wrap" id="week-wrap">
+        <table class="week" role="grid" aria-label="주간 메뉴 편집표">
+            <colgroup id="week-cols"></colgroup>
+            <thead id="week-head"></thead>
+            <tbody id="week-body"></tbody>
+        </table>
+        <div id="today-frame" class="today-frame" hidden></div>
     </div>
 </div>
 
-<h2>최근 등록된 10개 메뉴</h2>
-<div class="table-responsive">
-    <table class="table table-striped table-hover">
-        <thead>
-            <tr>
-                <th scope="col">날짜</th>
-                <th scope="col">종류</th>
-                <th scope="col">메뉴</th>
-            </tr>
-        </thead>
-        <tbody id="recent-meals-tbody">
-            {# Meals will be rendered here by JavaScript #}
-        </tbody>
-    </table>
+<!-- 모바일 하루 편집 -->
+<div class="d-lg-none">
+    <div class="day-pick">
+        <h2 class="day-title" id="day-title"></h2>
+        <i class="bi bi-calendar3" aria-hidden="true"></i>
+        <input type="date" class="picker" min="2000-01-01" max="2099-12-31" aria-label="날짜 선택">
+    </div>
+    <div class="day-nav">
+        <button type="button" class="nav-btn" data-move="-7">« 전주</button>
+        <button type="button" class="nav-btn weekend">토·일 표시</button>
+        <button type="button" class="nav-btn" data-move="7">다음주 »</button>
+    </div>
+    <div class="day-strip" id="day-strip"></div>
+    <dl class="day-list" id="day-list"></dl>
 </div>
 
+<div class="load-fail" id="load-fail" role="alert" hidden>
+    <p>이 주의 메뉴를 불러오지 못했습니다. 덮어쓰지 않도록 편집을 막아 두었습니다.</p>
+    <button type="button" class="nav-btn" id="reload">다시 불러오기</button>
+</div>
 
+<div class="save-bar" id="save-bar">
+    <div class="counts">
+        <button type="button" class="link-btn" id="next-empty" title="다음 빈 칸으로 이동"></button>
+        <span id="dirty-count"></span>
+    </div>
+    <p role="status" id="message"></p>
+    <div class="acts">
+        <button type="button" class="nav-btn" id="revert-all" hidden>모두 되돌리기</button>
+        <button type="button" class="nav-btn save-btn" id="save">저장</button>
+    </div>
+</div>
+
+<section class="recent">
+    <h2>최근 등록한 메뉴 10개</h2>
+    <ul id="recent"></ul>
+</section>
+
+<dialog id="dialog" aria-labelledby="dialog-title" aria-describedby="dialog-text">
+    <h2 id="dialog-title"></h2>
+    <p id="dialog-text"></p>
+    <div class="acts" id="dialog-acts"></div>
+</dialog>
 {% endblock %}
+
+{# 이동과 로그아웃은 저장 여부를 확인하는 위쪽 링크만 쓴다 #}
+{% block footer_links %}{% endblock %}
 
 {% block scripts %}
-<script>
-function showToast(message, type = 'success') {
-    const toastContainer = document.querySelector('.toast-container');
-    const toastEl = document.createElement('div');
-    toastEl.className = `toast align-items-center text-bg-${type === 'success' ? 'primary' : 'danger'} border-0`;
-    toastEl.role = 'alert';
-    toastEl.ariaLive = 'assertive';
-    toastEl.ariaAtomic = 'true';
-
-    const dFlex = document.createElement('div');
-    dFlex.className = 'd-flex';
-
-    const toastBody = document.createElement('div');
-    toastBody.className = 'toast-body';
-    toastBody.innerText = message;
-
-    const btnClose = document.createElement('button');
-    btnClose.type = 'button';
-    btnClose.className = 'btn-close btn-close-white me-2 m-auto';
-    btnClose.dataset.bsDismiss = 'toast';
-    btnClose.ariaLabel = 'Close';
-
-    dFlex.appendChild(toastBody);
-    dFlex.appendChild(btnClose);
-    toastEl.appendChild(dFlex);
-
-    toastContainer.appendChild(toastEl);
-
-    const toast = new bootstrap.Toast(toastEl);
-    toast.show();
-
-    toastEl.addEventListener('hidden.bs.toast', () => {
-        toastEl.remove();
-    });
-}
-
-function fetchRecentMeals() {
-    fetch('/api/get_recent_meals')
-        .then(response => response.json())
-        .then(meals => {
-            const tbody = document.getElementById('recent-meals-tbody');
-            tbody.replaceChildren(); // Clear existing rows
-
-            meals.forEach(meal => {
-                const row = tbody.insertRow();
-                
-                const dateCell = row.insertCell();
-                dateCell.innerText = meal.meal_date;
-
-                const typeCell = row.insertCell();
-                let mealTypeKorean;
-                switch (meal.meal_type) {
-                    case 'breakfast':
-                        mealTypeKorean = '아침';
-                        break;
-                    case 'lunch':
-                        mealTypeKorean = '점심';
-                        break;
-                    case 'dinner':
-                        mealTypeKorean = '저녁';
-                        break;
-                    default:
-                        mealTypeKorean = meal.meal_type;
-                }
-                typeCell.innerText = mealTypeKorean;
-
-                const menuCell = row.insertCell();
-                // 메뉴는 글자로만 넣고, 예전 메뉴에 있을 수 있는 <br>만 줄바꿈으로 표시
-                (meal.menu || '').split(/<br\s*\/?>/i).forEach((line, index) => {
-                    if (index > 0) {
-                        menuCell.append(document.createElement('br'));
-                    }
-                    menuCell.append(line);
-                });
-            });
-        })
-        .catch(error => console.error('Error fetching recent meals:', error));
-}
-
-
-const sessionExpiredMessage = '로그인이 풀렸습니다. 이 화면은 그대로 두고 새 탭에서 로그인한 뒤 다시 저장해 주세요.';
-let csrfToken = {{ csrf_token() | tojson }};
-
-function postMeal(meal) {
-    return fetch('/api/save_meal', {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-            'X-CSRF-Token': csrfToken,
-        },
-        body: JSON.stringify(meal),
-    });
-}
-
-async function saveMenu() {
-    const meal = {
-        meal_date: document.getElementById('meal_date').value,
-        meal_type: document.getElementById('meal_type').value,
-        menu: document.getElementById('menu').value,
-    };
-
-    try {
-        let response = await postMeal(meal);
-        if (response.status === 403) {
-            // 다른 탭에서 다시 로그인하면 토큰이 바뀌므로 새로 받아 한 번만 다시 보낸다
-            const tokenResponse = await fetch('/api/csrf_token');
-            if (tokenResponse.ok) {
-                csrfToken = (await tokenResponse.json()).csrf_token;
-                response = await postMeal(meal);
-            }
-        }
-        if (response.status === 401) {
-            showToast(sessionExpiredMessage, 'error');
-            return;
-        }
-
-        const data = await response.json();
-        if (data.status === 'success') {
-            showToast(data.message);
-            fetchRecentMeals(); // Update recent meals after successful save
-        } else {
-            showToast(data.message, 'error');
-        }
-    } catch (error) {
-        showToast('저장에 실패했습니다.', 'error');
-        console.error('Error:', error);
-    }
-}
-
-document.addEventListener('DOMContentLoaded', function () {
-    const mealDate = document.getElementById('meal_date');
-    const mealType = document.getElementById('meal_type');
-    const menu = document.getElementById('menu');
-
-    function fetchMenu() {
-        const date = mealDate.value;
-        const type = mealType.value;
-        
-        if (date && type) {
-            fetch(`/api/get_meal?date=${date}&type=${type}`)
-                .then(response => {
-                    if (response.status === 401) {
-                        showToast(sessionExpiredMessage, 'error');
-                    }
-                    if (!response.ok) {
-                        throw new Error(`HTTP error! status: ${response.status}`); // 입력한 메뉴는 지우지 않는다
-                    }
-                    return response.json();
-                })
-                .then(data => {
-                    menu.value = data.menu || '';
-                })
-                .catch(error => console.error('Error fetching menu:', error));
-        }
-    }
-
-    mealDate.addEventListener('change', fetchMenu);
-    mealType.addEventListener('change', fetchMenu);
-
-    // Fetch menu on initial page load
-    fetchMenu();
-    fetchRecentMeals(); // Fetch recent meals on initial page load
-});
-</script>
+<script src="{{ url_for('static', filename='admin.js') }}" data-csrf-token="{{ csrf_token() }}" data-date="{{ selected_date }}" data-type="{{ selected_type }}"></script>
 {% endblock %}
-

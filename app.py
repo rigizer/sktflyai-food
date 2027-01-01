@@ -204,26 +204,16 @@ def admin():
     if 'logged_in' not in session:
         return redirect(url_for('login'))
 
-    conn = get_db_connection()
-    with conn.cursor() as cursor:
-        # For GET request
-        meal_date_str = request.args.get('meal_date', date.today().isoformat())
-        meal_type = request.args.get('meal_type', 'breakfast')
-        
-        cursor.execute("SELECT menu FROM meals WHERE meal_date = %s AND meal_type = %s", (meal_date_str, meal_type))
-        meal = cursor.fetchone()
-        menu_content = meal['menu'] if meal else ''
+    # 메뉴는 화면에서 불러온다. 날짜가 없거나 잘못되면 화면이 한국 시간의 오늘로 연다.
+    try:
+        selected_date = parse_date(request.args.get('meal_date')).isoformat()
+    except (ValueError, TypeError):
+        selected_date = ''
+    selected_type = request.args.get('meal_type')
+    if selected_type not in MEAL_TYPES:
+        selected_type = ''
 
-        cursor.execute("SELECT * FROM meals ORDER BY id DESC LIMIT 10")
-        recent_meals = cursor.fetchall()
-    conn.close()
-    
-    return render_template('admin.html', 
-                           recent_meals=recent_meals, 
-                           today=date.today().isoformat(),
-                           selected_date=meal_date_str,
-                           selected_type=meal_type,
-                           menu_content=menu_content)
+    return render_template('admin.html', selected_date=selected_date, selected_type=selected_type)
 
 @app.route('/api/get_recent_meals', methods=['GET'])
 def get_recent_meals():
