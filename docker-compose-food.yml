@@ -1,0 +1,45 @@
+version: '3.8'
+
+services:
+  sktflyai-food-db:
+    image: mariadb:latest
+    container_name: sktflyai-food-db
+    environment:
+      TZ: Asia/Seoul
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}
+      MYSQL_DATABASE: ${DB_DATABASE}
+      MYSQL_USER: ${DB_USER}
+      MYSQL_PASSWORD: ${DB_PASSWORD}
+    volumes:
+      - ./db_data:/var/lib/mysql
+    ports:
+      - "13306:3306"
+    restart: always
+    networks:
+      - codespeed
+
+  app:
+    build: .
+    container_name: sktflyai-food-app
+    depends_on:
+      - sktflyai-food-db
+    ports:
+      - "5000:5000"
+    environment:
+      - TZ=Asia/Seoul
+      - FLASK_APP=app.py
+      - FLASK_RUN_HOST=0.0.0.0
+      - DB_HOST=sktflyai-food-db
+      - DB_USER=${DB_USER}
+      - DB_PASSWORD=${DB_PASSWORD}
+      - DB_DATABASE=${DB_DATABASE}
+      - ADMIN_USERNAME=${ADMIN_USERNAME}
+      - ADMIN_PASSWORD=${ADMIN_PASSWORD}
+      - SECRET_KEY=${SECRET_KEY}
+    restart: always
+    networks:
+      - codespeed
+
+networks:
+  codespeed:
+    external: true
