@@ -205,3 +205,22 @@ cython_debug/
 marimo/_static/
 marimo/_lsp/
 __marimo__/
+
+# Secrets
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Docker volume data
+db_data/
+
+# Archives and database dumps
+*.zip
+*.tar.gz
+*.sql
+*.dump
+
+# OS and local editor files
+.DS_Store
+.vscode/
