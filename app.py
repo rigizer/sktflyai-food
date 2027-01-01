@@ -86,6 +86,14 @@ def is_valid_csrf_token(token):
         return False
     return hmac.compare_digest(expected.encode('utf-8'), token.encode('utf-8'))
 
+# --- Response Headers ---
+@app.after_request
+def set_security_headers(response):
+    response.headers.setdefault('X-Content-Type-Options', 'nosniff')
+    response.headers.setdefault('X-Frame-Options', 'DENY')
+    response.headers.setdefault('Referrer-Policy', 'same-origin')
+    return response
+
 # --- Routes ---
 @app.route('/')
 def index():

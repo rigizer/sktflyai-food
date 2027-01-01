@@ -59,6 +59,11 @@ save_body = json.dumps(MEAL).encode()
 
 check('식단 화면', request('/')[0] == 200)
 check('스타일 파일', request('/static/style.css')[0] == 200)
+for path in ('/', '/login', '/static/style.css'):
+    with opener.open(BASE_URL + path, timeout=10) as res:
+        check('보안 헤더 ' + path, res.headers['X-Content-Type-Options'] == 'nosniff'
+              and res.headers['X-Frame-Options'] == 'DENY'
+              and res.headers['Referrer-Policy'] == 'same-origin')
 check('로그인 전 관리자 화면은 로그인으로 이동', request('/admin')[1].endswith('/login'))
 check('로그인 전 저장 거부', request('/api/save_meal', save_body)[0] == 401)
 check('토큰 없는 로그인 거부', login(PASSWORD, '')[0] == 403)
