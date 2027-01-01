@@ -14,6 +14,10 @@ SKT FLY AI Challenger 교육생들에게 구내식당 식단표를 알려주는 
 
 <img src="docs/images/mobile-day.png" alt="모바일 일간 식단 화면" width="320">
 
+### 메뉴 관리
+
+![메뉴 관리 화면](docs/images/menu-manage.png)
+
 ## 기능
 
 - PC에서는 월요일부터 금요일까지 한 주 식단을, 모바일에서는 하루 식단을 보여줍니다.
