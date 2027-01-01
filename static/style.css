@@ -27,8 +27,9 @@ body {
     flex: 1;
 }
 
-/* 식단 화면 */
-.menu-page {
+/* 식단 화면과 관리자 화면이 함께 쓰는 색과 글자 설정 */
+.menu-page,
+.admin-page {
     --bs-body-bg: #fff;
     --bs-body-color: #17181a;
     --menu-sub: #5c6066;
@@ -42,7 +43,8 @@ body {
     overflow-wrap: anywhere;
 }
 
-[data-bs-theme=dark] .menu-page {
+[data-bs-theme=dark] .menu-page,
+[data-bs-theme=dark] .admin-page {
     --bs-body-bg: #17181a;
     --bs-body-color: #f0f0ee;
     --menu-sub: #a5a9af;
@@ -53,6 +55,7 @@ body {
     --menu-on-accent: #0c1f19;
 }
 
+/* 식단 화면 */
 .menu-page .container {
     display: flex;
     flex-direction: column;
@@ -67,17 +70,23 @@ body {
 
 .menu-page footer {
     margin-top: auto !important;
+}
+
+.menu-page footer,
+.admin-page footer {
     padding-top: 32px !important;
     border: 0 !important;
     color: var(--menu-sub) !important;
     font-size: 13px;
 }
 
-.menu-page footer a {
+.menu-page footer a,
+.admin-page footer a {
     color: inherit;
 }
 
-.menu-page :focus-visible {
+.menu-page :focus-visible,
+.admin-page :focus-visible {
     outline: 2px solid var(--menu-accent);
     outline-offset: 2px;
 }
@@ -360,5 +369,151 @@ body {
 @media (max-width: 379.98px) {
     .day-title {
         font-size: 21px;
+    }
+}
+
+/* 관리자 화면(메뉴 관리, 로그인) */
+.admin-page {
+    --bs-border-color: var(--menu-line);
+    --bs-border-radius: 6px;
+    --bs-secondary-color: var(--menu-sub);
+}
+
+.admin-page h1 {
+    font-size: 26px;
+    font-weight: 700;
+    line-height: 1.2;
+    letter-spacing: -.02em;
+}
+
+.admin-page h2,
+.admin-page .card-header {
+    font-size: 20px;
+    font-weight: 600;
+    line-height: 1.5;
+}
+
+/* 카드는 상자 없이 제목 아래 굵은 선으로만 구분 */
+.admin-page .card {
+    border: 0;
+    background: none;
+}
+
+.admin-page .card-header {
+    padding: 0 0 12px;
+    border-bottom: 2px solid var(--menu-rule);
+    background: none;
+}
+
+.admin-page .card-body {
+    padding: 20px 0 0;
+}
+
+.admin-page .form-label {
+    font-size: 15px;
+    font-weight: 600;
+}
+
+.admin-page .form-control,
+.admin-page .form-select {
+    min-height: 44px;
+}
+
+.admin-page .form-control:focus,
+.admin-page .form-select:focus {
+    border-color: var(--menu-accent);
+    box-shadow: none;
+}
+
+.admin-page .form-floating > .form-control:not(:placeholder-shown) ~ label,
+.admin-page .form-floating > .form-control:focus ~ label {
+    color: var(--menu-sub);
+}
+
+.admin-page .btn-primary {
+    --bs-btn-color: var(--menu-on-accent);
+    --bs-btn-bg: var(--menu-accent);
+    --bs-btn-border-color: var(--menu-accent);
+    --bs-btn-hover-color: var(--menu-on-accent);
+    --bs-btn-hover-bg: color-mix(in srgb, var(--menu-accent) 88%, var(--bs-body-color));
+    --bs-btn-hover-border-color: transparent;
+    --bs-btn-active-color: var(--menu-on-accent);
+    --bs-btn-active-bg: var(--bs-btn-hover-bg);
+    --bs-btn-active-border-color: transparent;
+    --bs-btn-border-radius: var(--bs-border-radius);
+    --bs-btn-focus-box-shadow: none;
+    min-height: 44px;
+    font-size: 15px;
+    font-weight: 600;
+}
+
+.admin-page .btn-lg {
+    min-height: 48px;
+    font-size: 17px;
+}
+
+/* 최근 메뉴 목록. 주간표와 같은 머리 선과 구분선 */
+.admin-page .table {
+    --bs-table-color: var(--bs-body-color);
+    --bs-table-striped-color: var(--bs-body-color);
+    --bs-table-striped-bg: transparent;
+    --bs-table-hover-color: var(--bs-body-color);
+    --bs-table-hover-bg: transparent;
+}
+
+.admin-page .table th,
+.admin-page .table td {
+    padding: 12px 8px 12px 16px;
+}
+
+.admin-page .table th {
+    border-bottom: 2px solid var(--menu-rule);
+    font-weight: 600;
+}
+
+.admin-page .table th:first-child,
+.admin-page .table td:first-child {
+    padding-left: 0;
+}
+
+/* 날짜와 종류는 긴 메뉴에 밀려 줄이 나뉘지 않게 유지 */
+.admin-page .table th,
+.admin-page .table td:not(:last-child) {
+    white-space: nowrap;
+}
+
+/* 안내 메시지 */
+.admin-page .alert-danger {
+    --bs-alert-bg: transparent;
+    --bs-alert-border-color: currentcolor;
+}
+
+.admin-page .toast {
+    font-size: 15px;
+}
+
+.admin-page .toast.text-bg-primary {
+    background: var(--menu-accent) !important;
+    color: var(--menu-on-accent) !important;
+}
+
+.admin-page .toast .btn-close {
+    --bs-btn-close-opacity: .8;
+    --bs-btn-close-hover-opacity: 1;
+    --bs-btn-close-focus-shadow: none;
+}
+
+.admin-page .toast :focus-visible {
+    outline-color: currentcolor;
+}
+
+/* 다크 모드의 밝은 초록 바탕에는 어두운 닫기 표시 */
+[data-bs-theme=dark] .admin-page .toast.text-bg-primary .btn-close {
+    --bs-btn-close-filter: none;
+}
+
+@media (min-width: 992px) {
+    .admin-page h1 {
+        font-size: 30px;
     }
 }
