@@ -6,8 +6,6 @@ SKT FLY AI Challenger 교육생들에게 구내식당 식단표를 알려주는 
 
 ## 화면
 
-아래 화면의 식단은 예시입니다.
-
 ### PC 주간 식단
 
 ![PC 주간 식단 화면](docs/images/pc-week.png)
@@ -15,10 +13,6 @@ SKT FLY AI Challenger 교육생들에게 구내식당 식단표를 알려주는 
 ### 모바일 일간 식단
 
 <img src="docs/images/mobile-day.png" alt="모바일 일간 식단 화면" width="320">
-
-### 메뉴 관리
-
-![메뉴 관리 화면](docs/images/admin.png)
 
 ## 기능
 
