@@ -2,7 +2,7 @@ version: '3.8'
 
 services:
   sktflyai-food-db:
-    image: mariadb:latest
+    image: mariadb:12.3.4
     container_name: sktflyai-food-db
     environment:
       TZ: Asia/Seoul
@@ -10,6 +10,7 @@ services:
       MYSQL_DATABASE: ${DB_DATABASE}
       MYSQL_USER: ${DB_USER}
       MYSQL_PASSWORD: ${DB_PASSWORD}
+      MARIADB_AUTO_UPGRADE: "1"
     volumes:
       - ./db_data:/var/lib/mysql
     ports:
