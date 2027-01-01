@@ -16,7 +16,7 @@ services:
       - "13306:3306"
     restart: always
     networks:
-      - codespeed
+      - sanarae
 
   app:
     build: .
@@ -38,8 +38,8 @@ services:
       - SECRET_KEY=${SECRET_KEY}
     restart: always
     networks:
-      - codespeed
+      - sanarae
 
 networks:
-  codespeed:
+  sanarae:
     external: true
