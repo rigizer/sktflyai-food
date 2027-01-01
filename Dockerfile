@@ -1,5 +1,5 @@
 # Python base image
-FROM python:3.9-slim
+FROM python:3.15.3-slim-trixie
 
 # Set working directory
 WORKDIR /app
