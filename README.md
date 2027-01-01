@@ -8,15 +8,21 @@ SKT FLY AI Challenger 교육생들에게 구내식당 식단표를 알려주는 
 
 ### PC 주간 식단
 
-![PC 주간 식단 화면](docs/images/pc-week.png)
+| 라이트 모드 | 다크 모드 |
+| --- | --- |
+| <img src="docs/images/pc-week-light.png" alt="PC 주간 식단 화면, 라이트 모드"> | <img src="docs/images/pc-week-dark.png" alt="PC 주간 식단 화면, 다크 모드"> |
 
 ### 모바일 일간 식단
 
-<img src="docs/images/mobile-day.png" alt="모바일 일간 식단 화면" width="320">
+| 라이트 모드 | 다크 모드 |
+| --- | --- |
+| <img src="docs/images/mobile-day-light.png" alt="모바일 일간 식단 화면, 라이트 모드" width="320"> | <img src="docs/images/mobile-day-dark.png" alt="모바일 일간 식단 화면, 다크 모드" width="320"> |
 
 ### 메뉴 관리
 
-![메뉴 관리 화면](docs/images/menu-manage.png)
+| 라이트 모드 | 다크 모드 |
+| --- | --- |
+| <img src="docs/images/menu-manage-light.png" alt="메뉴 관리 화면, 라이트 모드"> | <img src="docs/images/menu-manage-dark.png" alt="메뉴 관리 화면, 다크 모드"> |
 
 ## 기능
 
