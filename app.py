@@ -1,15 +1,38 @@
 import os
 import pymysql
+import secrets
 import time
 from flask import Flask, render_template, request, redirect, url_for, session, jsonify
 from datetime import date, timedelta
 from dotenv import load_dotenv
+from flask.sessions import SecureCookieSessionInterface
+from itsdangerous import BadSignature, URLSafeTimedSerializer
 import bcrypt
+import login_limit
 
 load_dotenv()
 
 app = Flask(__name__)
 app.secret_key = os.environ['SECRET_KEY']
+app.config.update(SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE='Lax')
+
+# HTTPS로 들어온 요청에만 Secure를 붙여 HTTP로 실행하는 로컬과 CI에서도 로그인되게 한다.
+def is_https():
+    return request.is_secure or request.headers.get('X-Forwarded-Proto', '').strip().lower() == 'https'
+
+class SessionInterface(SecureCookieSessionInterface):
+    def get_cookie_secure(self, app):
+        return is_https()
+
+app.session_interface = SessionInterface()
+
+# 로그인한 적 있는 기기를 구분하는 쿠키. 로그인 권한은 없고 실패 횟수를 따로 세는 데만 쓴다.
+DEVICE_COOKIE = 'login_device'
+DEVICE_MAX_AGE = 180 * 24 * 60 * 60
+device_serializer = URLSafeTimedSerializer(app.secret_key, salt='login-device')
+
+# 없는 계정도 비밀번호를 확인하는 만큼 시간이 걸리게 할 때 쓴다.
+DUMMY_PASSWORD_HASH = bcrypt.hashpw(secrets.token_bytes(16).hex().encode(), bcrypt.gensalt())
 
 # --- Database Connection ---
 def get_db_connection():
@@ -48,6 +71,7 @@ def init_db():
                 password_hash VARCHAR(255) NOT NULL
             )
         """)
+        login_limit.create_table(cursor)
         # Add default admin user if not exists
         cursor.execute("SELECT * FROM users WHERE username = %s", (os.environ.get('ADMIN_USERNAME'),))
         if cursor.fetchone() is None:
@@ -67,6 +91,26 @@ def parse_date(value):
     if parsed.isoformat() != value:
         raise ValueError(f'Invalid date format: {value}')
     return parsed
+
+# --- Login Protection ---
+def get_device_id():
+    try:
+        return device_serializer.loads(request.cookies.get(DEVICE_COOKIE, ''), max_age=DEVICE_MAX_AGE)
+    except BadSignature:
+        return None
+
+def verify_password(user, password):
+    password_hash = user['password_hash'].encode('utf-8') if user else DUMMY_PASSWORD_HASH
+    # bcrypt는 72바이트까지만 받으므로 더 긴 값은 확인한 뒤 거부한다.
+    matched = bcrypt.checkpw(password[:72], password_hash)
+    return matched and user is not None and len(password) <= 72
+
+@app.after_request
+def remember_device(response):
+    if request.endpoint in ('login', 'admin') and 'logged_in' in session and get_device_id() is None:
+        response.set_cookie(DEVICE_COOKIE, device_serializer.dumps(secrets.token_hex(16)),
+                            max_age=DEVICE_MAX_AGE, secure=is_https(), httponly=True, samesite='Lax')
+    return response
 
 # --- Routes ---
 @app.route('/')
@@ -88,13 +132,24 @@ def login():
         username = request.form['username']
         password = request.form['password'].encode('utf-8')
         
+        buckets = login_limit.get_buckets(request.remote_addr, request.headers.get('X-Forwarded-For'), get_device_id())
         conn = get_db_connection()
-        with conn.cursor() as cursor:
-            cursor.execute("SELECT * FROM users WHERE username = %s", (username,))
-            user = cursor.fetchone()
-        conn.close()
-        
-        if user and bcrypt.checkpw(password, user['password_hash'].encode('utf-8')):
+        try:
+            wait = login_limit.reserve_attempt(conn, buckets)
+            if wait:
+                return (render_template('login.html', error=login_limit.wait_message(wait)), 429,
+                        {'Retry-After': str(wait)})
+            with conn.cursor() as cursor:
+                cursor.execute("SELECT * FROM users WHERE username = %s", (username,))
+                user = cursor.fetchone()
+            authenticated = verify_password(user, password)
+            if authenticated:
+                login_limit.clear_failures(conn, buckets)
+        finally:
+            conn.close()
+
+        if authenticated:
+            session.clear()
             session['logged_in'] = True
             session['username'] = user['username']
             return redirect(url_for('admin'))

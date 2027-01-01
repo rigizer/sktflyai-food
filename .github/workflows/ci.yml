@@ -28,7 +28,7 @@ jobs:
 
       - name: 문법 검사
         run: |
-          python -m py_compile app.py tests/smoke_test.py
+          python -m py_compile app.py login_limit.py tests/smoke_test.py tests/login_test.py
           shellcheck scripts/deploy.sh
 
       - name: 테스트용 환경 변수 생성
@@ -60,6 +60,14 @@ jobs:
           . ./.env
           set +a
           python tests/smoke_test.py
+
+      # 끝나면 한동안 로그인이 제한되므로 마지막에 실행한다.
+      - name: 로그인 제한 테스트
+        run: |
+          set -a
+          . ./.env
+          set +a
+          python tests/login_test.py
 
       - name: 실패 시 로그 출력
         if: failure()
