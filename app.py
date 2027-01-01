@@ -264,5 +264,31 @@ def get_menu_data():
     })
 
 
+@app.route('/api/<string:date_str>', methods=['GET'])
+def get_meals_by_date(date_str):
+    try:
+        meal_date = date.fromisoformat(date_str)
+    except ValueError:
+        return jsonify({'error': 'Invalid date format. Use YYYY-MM-DD.'}), 400
+
+    conn = get_db_connection()
+    with conn.cursor() as cursor:
+        cursor.execute("SELECT meal_type, menu FROM meals WHERE meal_date = %s", (meal_date,))
+        meals = cursor.fetchall()
+    conn.close()
+
+    response = {
+        'breakfast': '',
+        'lunch': '',
+        'dinner': ''
+    }
+    for meal in meals:
+        meal_type = meal['meal_type']
+        if meal_type in response:
+            response[meal_type] = meal['menu'] if meal['menu'] is not None else ''
+
+    return jsonify(response)
+
+
 if __name__ == '__main__':
     app.run(host='0.0.0.0')
