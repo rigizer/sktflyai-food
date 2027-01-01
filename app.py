@@ -1,0 +1,268 @@
+import os
+import pymysql
+import time
+from flask import Flask, render_template, request, redirect, url_for, session, jsonify
+from datetime import date, timedelta
+from dotenv import load_dotenv
+import bcrypt
+
+load_dotenv()
+
+app = Flask(__name__)
+app.secret_key = os.environ['SECRET_KEY']
+
+# --- Database Connection ---
+def get_db_connection():
+    for i in range(10): # Retry connection for db startup
+        try:
+            conn = pymysql.connect(
+                host=os.environ.get('DB_HOST'),
+                user=os.environ.get('DB_USER'),
+                password=os.environ.get('DB_PASSWORD'),
+                database=os.environ.get('DB_DATABASE'),
+                cursorclass=pymysql.cursors.DictCursor
+            )
+            return conn
+        except pymysql.OperationalError as e:
+            print(f"Database connection failed: {e}. Retrying in 3 seconds...")
+            time.sleep(3)
+    raise Exception("Could not connect to the database.")
+
+# --- Database Initialization ---
+def init_db():
+    conn = get_db_connection()
+    with conn.cursor() as cursor:
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS meals (
+                id INT AUTO_INCREMENT PRIMARY KEY,
+                meal_date DATE NOT NULL,
+                meal_type ENUM('breakfast', 'lunch', 'dinner') NOT NULL,
+                menu TEXT,
+                UNIQUE KEY (meal_date, meal_type)
+            )
+        """)
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS users (
+                id INT AUTO_INCREMENT PRIMARY KEY,
+                username VARCHAR(255) NOT NULL UNIQUE,
+                password_hash VARCHAR(255) NOT NULL
+            )
+        """)
+        # Add default admin user if not exists
+        cursor.execute("SELECT * FROM users WHERE username = %s", (os.environ.get('ADMIN_USERNAME'),))
+        if cursor.fetchone() is None:
+            hashed_password = bcrypt.hashpw(os.environ.get('ADMIN_PASSWORD').encode('utf-8'), bcrypt.gensalt())
+            cursor.execute("INSERT INTO users (username, password_hash) VALUES (%s, %s)",
+                           (os.environ.get('ADMIN_USERNAME'), hashed_password.decode('utf-8')))
+    conn.commit()
+    conn.close()
+
+# Initialize the database when the app starts
+with app.app_context():
+    init_db()
+
+# --- Routes ---
+@app.route('/')
+def index():
+    today = date.today()
+    view_date_str = request.args.get('view_date', today.isoformat())
+    try:
+        view_date = date.fromisoformat(view_date_str)
+    except (ValueError, TypeError):
+        view_date = today
+
+    return render_template('index.html', view_date=view_date)
+
+@app.route('/login', methods=['GET', 'POST'])
+def login():
+    if 'logged_in' in session:
+        return redirect(url_for('admin'))
+    if request.method == 'POST':
+        username = request.form['username']
+        password = request.form['password'].encode('utf-8')
+        
+        conn = get_db_connection()
+        with conn.cursor() as cursor:
+            cursor.execute("SELECT * FROM users WHERE username = %s", (username,))
+            user = cursor.fetchone()
+        conn.close()
+        
+        if user and bcrypt.checkpw(password, user['password_hash'].encode('utf-8')):
+            session['logged_in'] = True
+            session['username'] = user['username']
+            return redirect(url_for('admin'))
+        else:
+            return render_template('login.html', error='Invalid credentials')
+    return render_template('login.html')
+
+@app.route('/logout')
+def logout():
+    session.pop('logged_in', None)
+    session.pop('username', None)
+    return redirect(url_for('index'))
+
+@app.route('/admin', methods=['GET'])
+def admin():
+    if 'logged_in' not in session:
+        return redirect(url_for('login'))
+
+    conn = get_db_connection()
+    with conn.cursor() as cursor:
+        # For GET request
+        meal_date_str = request.args.get('meal_date', date.today().isoformat())
+        meal_type = request.args.get('meal_type', 'breakfast')
+        
+        cursor.execute("SELECT menu FROM meals WHERE meal_date = %s AND meal_type = %s", (meal_date_str, meal_type))
+        meal = cursor.fetchone()
+        menu_content = meal['menu'] if meal else ''
+
+        cursor.execute("SELECT * FROM meals ORDER BY id DESC LIMIT 10")
+        recent_meals = cursor.fetchall()
+    conn.close()
+    
+    return render_template('admin.html', 
+                           recent_meals=recent_meals, 
+                           today=date.today().isoformat(),
+                           selected_date=meal_date_str,
+                           selected_type=meal_type,
+                           menu_content=menu_content)
+
+@app.route('/api/get_recent_meals', methods=['GET'])
+def get_recent_meals():
+    if 'logged_in' not in session:
+        return jsonify({'error': 'Unauthorized'}), 401
+
+    conn = get_db_connection()
+    with conn.cursor() as cursor:
+        cursor.execute("SELECT id, meal_date, meal_type, menu FROM meals ORDER BY id DESC LIMIT 10")
+        recent_meals = cursor.fetchall()
+    conn.close()
+
+    # Format meal_date to string for JSON serialization
+    for meal in recent_meals:
+        meal['meal_date'] = meal['meal_date'].isoformat()
+    
+    return jsonify(recent_meals)
+
+@app.route('/api/save_meal', methods=['POST'])
+def save_meal_api():
+    if 'logged_in' not in session:
+        return jsonify({'status': 'error', 'message': 'Unauthorized'}), 401
+
+    try:
+        data = request.get_json()
+        meal_date = data['meal_date']
+        meal_type = data['meal_type']
+        menu = data['menu']
+
+        conn = get_db_connection()
+        with conn.cursor() as cursor:
+            cursor.execute("""
+                INSERT INTO meals (meal_date, meal_type, menu) 
+                VALUES (%s, %s, %s)
+                ON DUPLICATE KEY UPDATE menu = %s
+            """, (meal_date, meal_type, menu, menu))
+        conn.commit()
+        conn.close()
+        return jsonify({'status': 'success', 'message': '메뉴가 저장되었습니다.'})
+    except Exception as e:
+        return jsonify({'status': 'error', 'message': str(e)}), 500
+
+@app.route('/api/get_meal', methods=['GET'])
+def get_meal():
+    if 'logged_in' not in session:
+        return jsonify({'error': 'Unauthorized'}), 401
+
+    meal_date = request.args.get('date')
+    meal_type = request.args.get('type')
+
+    if not meal_date or not meal_type:
+        return jsonify({'menu': ''})
+
+    conn = get_db_connection()
+    with conn.cursor() as cursor:
+        cursor.execute("SELECT menu FROM meals WHERE meal_date = %s AND meal_type = %s", (meal_date, meal_type))
+        meal = cursor.fetchone()
+    conn.close()
+
+    menu_content = meal['menu'] if meal else ''
+    return jsonify({'menu': menu_content})
+
+@app.route('/api/get_menu_data')
+def get_menu_data():
+    today = date.today()
+    view_date_str = request.args.get('view_date', today.isoformat())
+    try:
+        view_date = date.fromisoformat(view_date_str)
+    except (ValueError, TypeError):
+        view_date = today
+
+    # PC View: Monday to Friday of the selected week
+    start_of_week = view_date - timedelta(days=view_date.weekday())
+    end_of_week = start_of_week + timedelta(days=4)
+    
+    week_dates_iso = [(start_of_week + timedelta(days=i)).isoformat() for i in range(5)]
+    week_dates_obj = [(start_of_week + timedelta(days=i)) for i in range(5)]
+
+    conn = get_db_connection()
+    with conn.cursor() as cursor:
+        # Fetch weekly menu for PC
+        cursor.execute("SELECT * FROM meals WHERE meal_date BETWEEN %s AND %s ORDER BY meal_date, FIELD(meal_type, 'breakfast', 'lunch', 'dinner')", (start_of_week, end_of_week))
+        all_meals = cursor.fetchall()
+
+        weekly_menu = {dt: {'breakfast': '-','lunch': '-','dinner': '-'} for dt in week_dates_iso}
+        for meal in all_meals:
+            # Ensure meal_date is a string before using it as a key
+            if isinstance(meal['meal_date'], date):
+                meal_date_str_key = meal['meal_date'].isoformat()
+            else:
+                meal_date_str_key = meal['meal_date']
+            
+            if meal_date_str_key in weekly_menu:
+                weekly_menu[meal_date_str_key][meal['meal_type']] = meal['menu']
+
+        # Fetch daily menu for Mobile
+        cursor.execute("SELECT * FROM meals WHERE meal_date = %s ORDER BY FIELD(meal_type, 'breakfast', 'lunch', 'dinner')", (view_date,))
+        today_meals_list = cursor.fetchall()
+        today_menu = {'breakfast': '-', 'lunch': '-', 'dinner': '-'}
+        for meal in today_meals_list:
+            today_menu[meal['meal_type']] = meal['menu']
+
+    conn.close()
+    
+    # Navigation dates
+    nav_dates = {
+        'prev_week': (view_date - timedelta(days=7)).isoformat(),
+        'next_week': (view_date + timedelta(days=7)).isoformat(),
+        'prev_day': (view_date - timedelta(days=1)).isoformat(),
+        'next_day': (view_date + timedelta(days=1)).isoformat(),
+    }
+    
+    # Format week_dates for template
+    week_dates_formatted = [
+        {
+            'iso': d.isoformat(),
+            'day_name': d.strftime('%a'),
+            'month': d.month,
+            'day': d.day
+        } for d in week_dates_obj
+    ]
+
+
+    return jsonify({
+        'view_date': view_date.isoformat(),
+        'week_dates': week_dates_formatted,
+        'weekly_menu': weekly_menu,
+        'today_menu': today_menu,
+        'nav_dates': nav_dates,
+        'view_date_formatted': {
+            'year': view_date.year,
+            'month': view_date.month,
+            'day': view_date.day,
+            'day_name': view_date.strftime('%a')
+        }
+    })
+
+
+if __name__ == '__main__':
+    app.run(host='0.0.0.0')
