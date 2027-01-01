@@ -58,6 +58,8 @@ def get_db_connection():
 def init_db():
     conn = get_db_connection()
     with conn.cursor() as cursor:
+        # 워커 여럿이 동시에 처음 시작해도 한 번에 하나씩 준비한다. 잠금은 연결을 닫으면 풀린다.
+        cursor.execute("SELECT GET_LOCK('sktflyai_food_init', 60)")
         cursor.execute("""
             CREATE TABLE IF NOT EXISTS meals (
                 id INT AUTO_INCREMENT PRIMARY KEY,
