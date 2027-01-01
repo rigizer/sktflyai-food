@@ -89,7 +89,9 @@ exec </dev/null
 IMAGE=$IMAGE_REPO@$DIGEST
 
 cd "$1" || fail "배포 경로로 이동하지 못했습니다."
-[ -f .env ] && [ -f "$COMPOSE_FILE" ] || fail "배포 경로에 .env 또는 compose 파일이 없습니다."
+if [ ! -f .env ] || [ ! -f "$COMPOSE_FILE" ]; then
+  fail "배포 경로에 .env 또는 compose 파일이 없습니다."
+fi
 docker inspect "$CONTAINER" >/dev/null || fail "실행 중인 앱 컨테이너가 없습니다. 첫 실행은 서버에서 직접 합니다."
 
 PROJECT=$(docker inspect -f '{{index .Config.Labels "com.docker.compose.project"}}' "$CONTAINER")
