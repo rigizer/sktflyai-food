@@ -9,8 +9,9 @@
             <div class="alert alert-danger">{{ error }}</div>
         {% endif %}
         <form method="POST" action="{{ url_for('login') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <div class="form-floating mb-3">
-                <input type="text" class="form-control" id="username" name="username" placeholder="Username" required>
+                <input type="text" class="form-control" id="username" name="username" value="{{ username | default('') }}" placeholder="Username" required>
                 <label for="username">사용자명</label>
             </div>
             <div class="form-floating mb-3">

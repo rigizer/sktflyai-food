@@ -129,35 +129,53 @@ function fetchRecentMeals() {
 }
 
 
-function saveMenu() {
-    const mealDate = document.getElementById('meal_date').value;
-    const mealType = document.getElementById('meal_type').value;
-    const menu = document.getElementById('menu').value;
+const sessionExpiredMessage = '로그인이 풀렸습니다. 이 화면은 그대로 두고 새 탭에서 로그인한 뒤 다시 저장해 주세요.';
+let csrfToken = {{ csrf_token() | tojson }};
 
-    fetch('/api/save_meal', {
+function postMeal(meal) {
+    return fetch('/api/save_meal', {
         method: 'POST',
         headers: {
             'Content-Type': 'application/json',
+            'X-CSRF-Token': csrfToken,
         },
-        body: JSON.stringify({
-            meal_date: mealDate,
-            meal_type: mealType,
-            menu: menu,
-        }),
-    })
-    .then(response => response.json())
-    .then(data => {
+        body: JSON.stringify(meal),
+    });
+}
+
+async function saveMenu() {
+    const meal = {
+        meal_date: document.getElementById('meal_date').value,
+        meal_type: document.getElementById('meal_type').value,
+        menu: document.getElementById('menu').value,
+    };
+
+    try {
+        let response = await postMeal(meal);
+        if (response.status === 403) {
+            // 다른 탭에서 다시 로그인하면 토큰이 바뀌므로 새로 받아 한 번만 다시 보낸다
+            const tokenResponse = await fetch('/api/csrf_token');
+            if (tokenResponse.ok) {
+                csrfToken = (await tokenResponse.json()).csrf_token;
+                response = await postMeal(meal);
+            }
+        }
+        if (response.status === 401) {
+            showToast(sessionExpiredMessage, 'error');
+            return;
+        }
+
+        const data = await response.json();
         if (data.status === 'success') {
             showToast(data.message);
             fetchRecentMeals(); // Update recent meals after successful save
         } else {
             showToast(data.message, 'error');
         }
-    })
-    .catch(error => {
+    } catch (error) {
         showToast('저장에 실패했습니다.', 'error');
         console.error('Error:', error);
-    });
+    }
 }
 
 document.addEventListener('DOMContentLoaded', function () {
@@ -171,7 +189,15 @@ document.addEventListener('DOMContentLoaded', function () {
         
         if (date && type) {
             fetch(`/api/get_meal?date=${date}&type=${type}`)
-                .then(response => response.json())
+                .then(response => {
+                    if (response.status === 401) {
+                        showToast(sessionExpiredMessage, 'error');
+                    }
+                    if (!response.ok) {
+                        throw new Error(`HTTP error! status: ${response.status}`); // 입력한 메뉴는 지우지 않는다
+                    }
+                    return response.json();
+                })
                 .then(data => {
                     menu.value = data.menu || '';
                 })

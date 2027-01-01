@@ -1,5 +1,7 @@
+import hmac
 import os
 import pymysql
+import secrets
 import time
 from flask import Flask, render_template, request, redirect, url_for, session, jsonify
 from datetime import date, timedelta
@@ -68,6 +70,20 @@ def parse_date(value):
         raise ValueError(f'Invalid date format: {value}')
     return parsed
 
+# --- CSRF ---
+# 토큰은 세션에 두고 따로 만료시키지 않는다. 화면을 오래 열어 두어도 세션이 살아 있으면 그대로 쓸 수 있다.
+@app.template_global()
+def csrf_token():
+    if 'csrf_token' not in session:
+        session['csrf_token'] = secrets.token_urlsafe(32)
+    return session['csrf_token']
+
+def is_valid_csrf_token(token):
+    expected = session.get('csrf_token')
+    if not expected or not token:
+        return False
+    return hmac.compare_digest(expected.encode('utf-8'), token.encode('utf-8'))
+
 # --- Routes ---
 @app.route('/')
 def index():
@@ -85,6 +101,12 @@ def login():
     if 'logged_in' in session:
         return redirect(url_for('admin'))
     if request.method == 'POST':
+        if not is_valid_csrf_token(request.form.get('csrf_token')):
+            # 새 토큰이 든 로그인 화면을 돌려주므로 비밀번호만 다시 입력하면 된다.
+            return render_template('login.html',
+                                   error='로그인 화면이 만료되었습니다. 비밀번호를 다시 입력해 주세요.',
+                                   username=request.form.get('username', '')), 403
+
         username = request.form['username']
         password = request.form['password'].encode('utf-8')
         
@@ -95,6 +117,7 @@ def login():
         conn.close()
         
         if user and bcrypt.checkpw(password, user['password_hash'].encode('utf-8')):
+            session.pop('csrf_token', None) # 로그인하면 토큰을 새로 만든다
             session['logged_in'] = True
             session['username'] = user['username']
             return redirect(url_for('admin'))
@@ -104,6 +127,9 @@ def login():
 
 @app.route('/logout')
 def logout():
+    # 주소 입력, 즐겨찾기, 앱 안의 링크로만 로그아웃한다. 헤더를 보내지 않는 브라우저는 그대로 허용한다.
+    if request.headers.get('Sec-Fetch-Site') in ('cross-site', 'same-site'):
+        return redirect(url_for('index'))
     session.pop('logged_in', None)
     session.pop('username', None)
     return redirect(url_for('index'))
@@ -151,10 +177,25 @@ def get_recent_meals():
     
     return jsonify(recent_meals)
 
+@app.route('/api/csrf_token', methods=['GET'])
+def get_csrf_token():
+    if 'logged_in' not in session:
+        return jsonify({'error': 'Unauthorized'}), 401
+
+    response = jsonify({'csrf_token': csrf_token()})
+    response.headers['Cache-Control'] = 'no-store'
+    return response
+
 @app.route('/api/save_meal', methods=['POST'])
 def save_meal_api():
     if 'logged_in' not in session:
-        return jsonify({'status': 'error', 'message': 'Unauthorized'}), 401
+        return jsonify({'status': 'error', 'message': '로그인이 필요합니다.'}), 401
+
+    if not is_valid_csrf_token(request.headers.get('X-CSRF-Token')):
+        return jsonify({
+            'status': 'error',
+            'message': '요청을 확인하지 못했습니다. 입력한 메뉴를 복사해 둔 뒤 새로고침하고 다시 저장해 주세요.'
+        }), 403
 
     try:
         data = request.get_json()
