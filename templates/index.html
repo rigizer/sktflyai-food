@@ -63,6 +63,9 @@ document.addEventListener('DOMContentLoaded', function() {
 
     const weekdayMap = ['월', '화', '수', '목', '금', '토', '일'];
 
+    // 2027-01-01 -> 2027.01.01
+    const formatDate = iso => iso.replace(/-/g, '.');
+
     // --- DOM Elements ---
     const pcWeekTitle = document.getElementById('pc-week-title');
     const pcMenuCards = document.getElementById('pc-menu-cards');
@@ -93,7 +96,7 @@ document.addEventListener('DOMContentLoaded', function() {
             // --- Update PC View ---
             const firstDay = data.week_dates[0];
             const lastDay = data.week_dates[data.week_dates.length - 1];
-            pcWeekTitle.textContent = `${firstDay.month}/${firstDay.day} ~ ${lastDay.month}/${lastDay.day}`;
+            pcWeekTitle.textContent = `${formatDate(firstDay.iso)} ~ ${formatDate(lastDay.iso)}`;
             
             pcMenuCards.innerHTML = ''; // Clear old cards
             data.week_dates.forEach(day => {
@@ -101,8 +104,8 @@ document.addEventListener('DOMContentLoaded', function() {
                 const cardHtml = `
                     <div class="col">
                         <div class="card h-100">
-                            <div class="card-header text-center">
-                                <h5 class="mb-0">${day.month}/${day.day} (${day.day_name})</h5>
+                            <div class="card-header text-center text-nowrap px-0">
+                                <h5 class="mb-0">${formatDate(day.iso)} (${day.day_name})</h5>
                             </div>
                             <div class="card-body">
                                 <h6 class="card-subtitle mb-2 text-muted">아침</h6>
