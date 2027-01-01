@@ -8,6 +8,7 @@ const MEALS = [['breakfast', '아침'], ['lunch', '점심'], ['dinner', '저녁'
 const LABEL = Object.fromEntries(MEALS);
 const SAVE_ERROR = '저장에 실패했습니다. 잠시 후 다시 시도해 주세요.';
 const SESSION_EXPIRED = '로그인이 풀렸습니다. 이 화면은 그대로 두고 새 탭에서 로그인한 뒤 다시 저장해 주세요.';
+const UNSURE = '저장됐는지 확인하지 못했습니다. 다시 저장해 주세요.';
 const TIMEOUT = 60000;
 
 const $ = id => document.getElementById(id);
@@ -48,14 +49,17 @@ let loadFailed = false;
 let leaving = false;
 let loadId = 0;
 let recentId = 0;
-const cells = new Map(); // '날짜|끼니' -> { saved, draft, state, error }. 불러온 칸만 들어 있다
+// '날짜|끼니' -> { saved, draft, state, error, unsure }. 불러온 칸만 들어 있다
+// unsure는 저장됐는지 알 수 없는 칸. 다시 저장할 때까지 저장 안 한 칸으로 남긴다
+const cells = new Map();
 
 // 줄바꿈 종류와 줄 끝 공백만 다른 메뉴는 같은 메뉴로 본다. '-'는 미등록 표시다
 const clean = text => {
     const result = (text || '').replace(/\\n|\r\n?/g, '\n').split('\n').map(line => line.trimEnd()).join('\n').trim();
     return result === '-' ? '' : result;
 };
-const isDirty = cell => clean(cell.draft) !== cell.saved;
+const isEdited = cell => clean(cell.draft) !== cell.saved;
+const isDirty = cell => !!cell.unsure || isEdited(cell);
 const splitKey = key => key.split('|');
 const weekDays = () => Array.from({ length: weekend ? 7 : 5 }, (_, i) => addDays(mondayOf(viewDate), i));
 const order = () => weekDays().flatMap(date => MEALS.map(([type]) => `${date}|${type}`));
@@ -85,7 +89,7 @@ const postMeal = (key, menu) => request('/api/save_meal', {
     body: JSON.stringify({ meal_date: splitKey(key)[0], meal_type: splitKey(key)[1], menu }),
 });
 
-// 저장하면 null, 못 하면 { message, expired }
+// 저장하면 null, 못 하면 { message, expired, unsure }. 응답을 제대로 받지 못했으면 unsure
 async function saveMeal(key, menu) {
     try {
         let response = await postMeal(key, menu);
@@ -99,10 +103,24 @@ async function saveMeal(key, menu) {
         }
         if (response.status === 401) return { message: '로그인이 풀려 저장하지 못했습니다.', expired: true };
         const data = await response.json();
-        return data.status === 'success' ? null : { message: data.message || SAVE_ERROR };
+        return data.status === 'success' ? null : { message: data.message || SAVE_ERROR, unsure: response.status >= 500 };
     } catch (error) {
         console.error('Error saving meal:', error);
-        return { message: SAVE_ERROR };
+        return { message: SAVE_ERROR, unsure: true };
+    }
+}
+
+// 저장됐는지 알 수 없는 칸을 DB에 있는 내용과 맞춘다. 보낸 내용이 저장돼 있으면 true
+async function checkSaved(key, menu) {
+    const cell = cells.get(key), [date, type] = splitKey(key);
+    try {
+        cell.saved = clean((await fetchMenus([date]))[date][type]);
+        cell.unsure = false;
+        return cell.saved === menu;
+    } catch (error) {
+        console.error('Error checking meal:', error);
+        cell.unsure = true;
+        return false;
     }
 }
 
@@ -124,6 +142,7 @@ const fit = textarea => {
 function createState(cell) {
     if (cell.state === 'saving') return el('span', 'state busy', '저장 중…');
     if (cell.state === 'failed') return el('span', 'state bad', cell.error);
+    if (cell.unsure) return el('span', 'state bad', UNSURE);
     if (isDirty(cell)) return el('span', 'state', clean(cell.draft) ? '저장 안 함' : '저장 안 함 (메뉴 비움)');
     return el('span', 'state', cell.state === 'saved' ? '✓ 저장됨' : '');
 }
@@ -141,7 +160,7 @@ function paint(key) {
     if (box.querySelector('textarea')) {
         // 입력 중인 칸은 다시 만들지 않는다. 한글 조합이 끊기지 않게 상태만 바꾼다
         box.querySelector('.state').replaceWith(createState(cell));
-        box.querySelector('.undo').hidden = !dirty;
+        box.querySelector('.undo').hidden = !isEdited(cell);
         return;
     }
     const textarea = el('textarea');
@@ -155,7 +174,7 @@ function paint(key) {
         fit(textarea);
         textarea.focus();
     });
-    undo.hidden = !dirty;
+    undo.hidden = !isEdited(cell);
     const foot = el('div', 'cell-foot');
     foot.append(createState(cell), undo);
     box.replaceChildren(textarea, foot);
@@ -411,13 +430,13 @@ async function save() {
         while (queue.length) {
             const key = queue.shift(), cell = cells.get(key), menu = clean(cell.draft);
             const error = await saveMeal(key, menu);
-            if (error) {
+            if (error && !(error.unsure && await checkSaved(key, menu))) {
                 failed++;
                 expired ||= !!error.expired;
-                Object.assign(cell, { state: isDirty(cell) ? 'failed' : '', error: error.message });
+                Object.assign(cell, { state: isDirty(cell) ? 'failed' : '', error: cell.unsure ? UNSURE : error.message });
             } else {
                 // 보내는 동안 다시 고친 칸은 보낸 내용과 달라 저장 안 한 칸으로 남는다
-                Object.assign(cell, { state: 'saved', saved: menu });
+                Object.assign(cell, { state: 'saved', saved: menu, unsure: false });
             }
             paint(key);
         }
@@ -590,7 +609,7 @@ $('revert-all').addEventListener('click', async () => {
     if (answer !== 'revert') return;
     closeEdit();
     dirtyKeys().forEach(key => Object.assign(cells.get(key), { draft: cells.get(key).saved, state: '' }));
-    say('');
+    say(dirtyKeys().length ? UNSURE : '', true);
     draw();
 });
 for (const [id, action] of [['view-link', '이동'], ['logout', '로그아웃']]) {
