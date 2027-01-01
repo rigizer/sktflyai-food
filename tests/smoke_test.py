@@ -58,7 +58,8 @@ wait_until_ready()
 save_body = json.dumps(MEAL).encode()
 
 check('식단 화면', request('/')[0] == 200)
-check('스타일 파일', request('/static/style.css')[0] == 200)
+for path in ('/static/style.css', '/static/admin.css', '/static/admin.js'):
+    check('정적 파일 ' + path, request(path)[0] == 200)
 for path in ('/', '/login', '/static/style.css'):
     with opener.open(BASE_URL + path, timeout=10) as res:
         check('보안 헤더 ' + path, res.headers['X-Content-Type-Options'] == 'nosniff'
@@ -73,6 +74,15 @@ check('틀린 비밀번호 거부', login(PASSWORD + 'x')[1].endswith('/login'))
 check('로그인', login(PASSWORD)[1].endswith('/admin'))
 
 token = json.loads(request('/api/csrf_token')[2])['csrf_token']
+for query, expected in {
+    '': ('', ''),
+    '?meal_date=2000-01-03&meal_type=lunch': ('2000-01-03', 'lunch'),
+    '?meal_date=2000-02-30&meal_type=snack': ('', ''),
+    '?meal_date=%22%3E%3Cscript%3E': ('', ''),
+}.items():
+    status, _, body = request('/admin' + query)
+    check('관리자 화면 ' + (query or '기본'), status == 200 and f'data-csrf-token="{token}"' in body
+          and 'data-date="%s" data-type="%s"' % expected in body)
 check('토큰 없는 저장 거부', request('/api/save_meal', save_body)[0] == 403)
 check('토큰이 틀린 저장 거부', save(save_body, 'x' + token)[0] == 403)
 check('식단 저장', save(save_body, token)[0] == 200)
@@ -94,6 +104,13 @@ for menu in ('', '미운영', '<b>돈까스</b> & 우동 🍜', '안내\r\n\r\n�
     status = save(json.dumps(meal).encode(), token)[0]
     body = request('/api/get_meal?date=2000-01-04&type=dinner')[2]
     check('메뉴 그대로 저장: ' + repr(menu[:12]), status == 200 and json.loads(body)['menu'] == menu)
+
+# 관리자 화면은 토·일 메뉴를 날짜별 조회의 today_menu로 불러온다.
+weekend = {'meal_date': '2000-01-08', 'meal_type': 'breakfast', 'menu': '토요일 메뉴'}
+check('주말 식단 저장', save(json.dumps(weekend).encode(), token)[0] == 200)
+data = json.loads(request('/api/get_menu_data?view_date=2000-01-08')[2])
+check('주말 식단 조회', data['view_date'] == '2000-01-08' and data['today_menu']['breakfast'] == weekend['menu']
+      and '2000-01-03' in data['weekly_menu'])
 
 status, _, body = request('/api/get_meal?date=2000-01-03&type=lunch')
 check('관리자 식단 조회', status == 200 and json.loads(body)['menu'] == MEAL['menu'])
