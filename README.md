@@ -35,7 +35,7 @@ SKT FLY AI Challenger 교육생들에게 구내식당 식단표를 알려주는 
 ## 기술 스택
 
 - 백엔드: Python 3.15, Flask, Gunicorn, PyMySQL
-- 데이터베이스: MariaDB
+- 데이터베이스: MariaDB 12.3 LTS
 - 프론트엔드: Jinja2 템플릿, JavaScript, Bootstrap 5
 - 실행 환경: Docker, Docker Compose
 
