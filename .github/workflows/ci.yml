@@ -1,0 +1,82 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
+    env:
+      COMPOSE_FILE: docker-compose-food.yml
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.9'
+
+      - name: 문법 검사
+        run: |
+          python -m py_compile app.py tests/smoke_test.py
+          shellcheck scripts/deploy.sh
+
+      - name: 테스트용 환경 변수 생성
+        run: |
+          {
+            echo "DB_ROOT_PASSWORD=$(openssl rand -hex 16)"
+            echo "DB_DATABASE=food_test"
+            echo "DB_USER=food_test"
+            echo "DB_PASSWORD=$(openssl rand -hex 16)"
+            echo "ADMIN_USERNAME=ci"
+            echo "ADMIN_PASSWORD=$(openssl rand -hex 16)"
+            echo "SECRET_KEY=$(openssl rand -hex 32)"
+          } > .env
+
+      - name: compose 설정 검사
+        run: docker compose config --quiet
+
+      - name: Docker 이미지 빌드
+        run: docker compose build app
+
+      - name: 앱과 MariaDB 실행
+        run: |
+          docker network create sanarae
+          docker compose up -d
+
+      - name: 스모크 테스트
+        run: |
+          set -a
+          . ./.env
+          set +a
+          python tests/smoke_test.py
+
+      - name: 실패 시 로그 출력
+        if: failure()
+        run: docker compose logs --tail 100
+
+  deploy:
+    needs: test
+    if: >-
+      github.event_name == 'push' &&
+      github.ref == 'refs/heads/main' &&
+      vars.DEPLOY_ENABLED == 'true'
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/deploy.yml
+    secrets:
+      DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+      DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+      DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+      DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
