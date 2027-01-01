@@ -1,10 +1,12 @@
 {% extends "base.html" %}
 {% block title %}관리자 로그인{% endblock %}
 
+{% block body_attrs %} class="admin-page"{% endblock %}
+
 {% block content %}
 <div class="row justify-content-center">
     <div class="col-md-6 col-lg-4">
-        <h1 class="h3 mb-3 fw-normal text-center">관리자 로그인</h1>
+        <h1 class="mb-3 text-center">관리자 로그인</h1>
         {% if error %}
             <div class="alert alert-danger">{{ error }}</div>
         {% endif %}
