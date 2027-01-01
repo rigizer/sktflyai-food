@@ -8,6 +8,11 @@ body {
     white-space: pre-wrap; /* Allow line breaks in menu */
 }
 
+/* 빈 입력칸의 라벨을 본문 색으로 유지 (Bootstrap 5.3.4부터 회색) */
+.form-floating > .form-control:placeholder-shown:not(:focus) ~ label {
+    color: inherit;
+}
+
 /* Ensure footer is always at the bottom */
 html, body {
     height: 100%;
