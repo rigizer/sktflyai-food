@@ -1,0 +1,170 @@
+{% extends "base.html" %}
+{% block title %}학식 메뉴{% endblock %}
+
+{% block content %}
+<header class="pb-3 mb-4 border-bottom">
+    <a href="/" class="d-flex align-items-center text-body-emphasis text-decoration-none">
+        <span class="fs-4">오늘의 학식</span>
+    </a>
+</header>
+
+<!-- PC View (d-none d-lg-block) -->
+<div class="d-none d-lg-block">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <div>
+            <a href="#" id="pc-prev-week" class="btn btn-outline-secondary"><i class="bi bi-arrow-left"></i> 이전 주</a>
+        </div>
+        <h2 class="mb-0" id="pc-week-title"></h2>
+        <div>
+            <a href="#" id="pc-next-week" class="btn btn-outline-secondary">다음 주 <i class="bi bi-arrow-right"></i></a>
+        </div>
+    </div>
+    <div id="pc-menu-cards" class="row row-cols-1 row-cols-md-5 g-4">
+        <!-- JS will populate this -->
+    </div>
+</div>
+
+<!-- Mobile View (d-lg-none) -->
+<div class="d-lg-none">
+    <h2 class="text-center mb-3" id="mobile-date-title"></h2>
+    <div class="d-flex justify-content-between mb-2">
+        <a href="#" id="mobile-prev-week" class="btn btn-sm btn-outline-secondary">« 전주</a>
+        <a href="#" id="mobile-prev-day" class="btn btn-sm btn-outline-primary">‹ 전일</a>
+        <input type="date" id="mobile-date-picker" class="form-control form-control-sm" style="width: auto;">
+        <a href="#" id="mobile-next-day" class="btn btn-sm btn-outline-primary">다음일 ›</a>
+        <a href="#" id="mobile-next-week" class="btn btn-sm btn-outline-secondary">다음주 »</a>
+    </div>
+
+    <div class="card mb-3">
+        <div class="card-header">아침</div>
+        <div class="card-body">
+            <p class="card-text" id="mobile-breakfast"></p>
+        </div>
+    </div>
+    <div class="card mb-3">
+        <div class="card-header">점심</div>
+        <div class="card-body">
+            <p class="card-text" id="mobile-lunch"></p>
+        </div>
+    </div>
+    <div class="card mb-3">
+        <div class="card-header">저녁</div>
+        <div class="card-body">
+            <p class="card-text" id="mobile-dinner"></p>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    let currentViewDate = '{{ view_date.isoformat() }}';
+
+    const weekdayMap = ['월', '화', '수', '목', '금', '토', '일'];
+
+    // --- DOM Elements ---
+    const pcWeekTitle = document.getElementById('pc-week-title');
+    const pcMenuCards = document.getElementById('pc-menu-cards');
+    const pcPrevWeek = document.getElementById('pc-prev-week');
+    const pcNextWeek = document.getElementById('pc-next-week');
+
+    const mobileDateTitle = document.getElementById('mobile-date-title');
+    const mobileDatePicker = document.getElementById('mobile-date-picker');
+    const mobileBreakfast = document.getElementById('mobile-breakfast');
+    const mobileLunch = document.getElementById('mobile-lunch');
+    const mobileDinner = document.getElementById('mobile-dinner');
+    const mobilePrevWeek = document.getElementById('mobile-prev-week');
+    const mobileNextWeek = document.getElementById('mobile-next-week');
+    const mobilePrevDay = document.getElementById('mobile-prev-day');
+    const mobileNextDay = document.getElementById('mobile-next-day');
+
+    // --- Main Function to Update UI ---
+    async function updateMenu(viewDate) {
+        try {
+            const response = await fetch(`/api/get_menu_data?view_date=${viewDate}`);
+            if (!response.ok) {
+                throw new Error(`HTTP error! status: ${response.status}`);
+            }
+            const data = await response.json();
+
+            currentViewDate = data.view_date;
+
+            // --- Update PC View ---
+            const firstDay = data.week_dates[0];
+            const lastDay = data.week_dates[data.week_dates.length - 1];
+            pcWeekTitle.textContent = `${firstDay.month}/${firstDay.day} ~ ${lastDay.month}/${lastDay.day}`;
+            
+            pcMenuCards.innerHTML = ''; // Clear old cards
+            data.week_dates.forEach(day => {
+                const menu = data.weekly_menu[day.iso];
+                const cardHtml = `
+                    <div class="col">
+                        <div class="card h-100">
+                            <div class="card-header text-center">
+                                <h5 class="mb-0">${day.month}/${day.day} (${day.day_name})</h5>
+                            </div>
+                            <div class="card-body">
+                                <h6 class="card-subtitle mb-2 text-muted">아침</h6>
+                                <p class="card-text">${menu.breakfast.replace(/\\n/g, '<br>')}</p>
+                                <hr>
+                                <h6 class="card-subtitle mb-2 text-muted">점심</h6>
+                                <p class="card-text">${menu.lunch.replace(/\\n/g, '<br>')}</p>
+                                <hr>
+                                <h6 class="card-subtitle mb-2 text-muted">저녁</h6>
+                                <p class="card-text">${menu.dinner.replace(/\\n/g, '<br>')}</p>
+                            </div>
+                        </div>
+                    </div>`;
+                pcMenuCards.insertAdjacentHTML('beforeend', cardHtml);
+            });
+
+            // --- Update Mobile View ---
+            const f_date = data.view_date_formatted;
+            mobileDateTitle.textContent = `${f_date.year}년 ${f_date.month}월 ${f_date.day}일 (${f_date.day_name})`;
+            mobileDatePicker.value = data.view_date;
+            
+            mobileBreakfast.innerHTML = data.today_menu.breakfast.replace(/\\n/g, '<br>');
+            mobileLunch.innerHTML = data.today_menu.lunch.replace(/\\n/g, '<br>');
+            mobileDinner.innerHTML = data.today_menu.dinner.replace(/\\n/g, '<br>');
+            
+
+            // --- Update Navigation Links ---
+            pcPrevWeek.dataset.date = data.nav_dates.prev_week;
+            pcNextWeek.dataset.date = data.nav_dates.next_week;
+            mobilePrevWeek.dataset.date = data.nav_dates.prev_week;
+            mobileNextWeek.dataset.date = data.nav_dates.next_week;
+            mobilePrevDay.dataset.date = data.nav_dates.prev_day;
+            mobileNextDay.dataset.date = data.nav_dates.next_day;
+
+        } catch (error) {
+            console.error("Failed to update menu:", error);
+            alert("메뉴를 불러오는 데 실패했습니다. 잠시 후 다시 시도해주세요.");
+        }
+    }
+
+    // --- Event Listeners ---
+    function handleNavClick(e) {
+        e.preventDefault();
+        const newDate = e.currentTarget.dataset.date;
+        if (newDate) {
+            updateMenu(newDate);
+        }
+    }
+
+    pcPrevWeek.addEventListener('click', handleNavClick);
+    pcNextWeek.addEventListener('click', handleNavClick);
+    mobilePrevWeek.addEventListener('click', handleNavClick);
+    mobileNextWeek.addEventListener('click', handleNavClick);
+    mobilePrevDay.addEventListener('click', handleNavClick);
+    mobileNextDay.addEventListener('click', handleNavClick);
+
+    mobileDatePicker.addEventListener('change', function(e) {
+        updateMenu(e.target.value);
+    });
+
+    // --- Initial Load ---
+    updateMenu(currentViewDate);
+});
+</script>
+{% endblock %}

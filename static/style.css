@@ -1,0 +1,24 @@
+/* Pretendard font */
+body {
+    font-family: 'Pretendard', sans-serif;
+}
+
+/* Custom styles */
+.card-text {
+    white-space: pre-wrap; /* Allow line breaks in menu */
+}
+
+/* Ensure footer is always at the bottom */
+html, body {
+    height: 100%;
+}
+
+body {
+    display: flex;
+    flex-direction: column;
+}
+
+.container {
+    flex: 1;
+}
+
