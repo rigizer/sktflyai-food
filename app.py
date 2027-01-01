@@ -61,13 +61,20 @@ def init_db():
 with app.app_context():
     init_db()
 
+# date.fromisoformat은 Python 3.11부터 20270101 같은 형식도 받으므로 YYYY-MM-DD만 통과시킨다.
+def parse_date(value):
+    parsed = date.fromisoformat(value)
+    if parsed.isoformat() != value:
+        raise ValueError(f'Invalid date format: {value}')
+    return parsed
+
 # --- Routes ---
 @app.route('/')
 def index():
     today = date.today()
     view_date_str = request.args.get('view_date', today.isoformat())
     try:
-        view_date = date.fromisoformat(view_date_str)
+        view_date = parse_date(view_date_str)
     except (ValueError, TypeError):
         view_date = today
 
@@ -193,7 +200,7 @@ def get_menu_data():
     today = date.today()
     view_date_str = request.args.get('view_date', today.isoformat())
     try:
-        view_date = date.fromisoformat(view_date_str)
+        view_date = parse_date(view_date_str)
     except (ValueError, TypeError):
         view_date = today
 
@@ -267,7 +274,7 @@ def get_menu_data():
 @app.route('/api/<string:date_str>', methods=['GET'])
 def get_meals_by_date(date_str):
     try:
-        meal_date = date.fromisoformat(date_str)
+        meal_date = parse_date(date_str)
     except ValueError:
         return jsonify({'error': 'Invalid date format. Use YYYY-MM-DD.'}), 400
 
