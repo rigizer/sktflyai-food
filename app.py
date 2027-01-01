@@ -13,6 +13,8 @@ load_dotenv()
 app = Flask(__name__)
 app.secret_key = os.environ['SECRET_KEY']
 
+MEAL_TYPES = ('breakfast', 'lunch', 'dinner')
+
 # --- Database Connection ---
 def get_db_connection():
     for i in range(10): # Retry connection for db startup
@@ -197,24 +199,44 @@ def save_meal_api():
             'message': '요청을 확인하지 못했습니다. 입력한 메뉴를 복사해 둔 뒤 새로고침하고 다시 저장해 주세요.'
         }), 403
 
-    try:
-        data = request.get_json()
-        meal_date = data['meal_date']
-        meal_type = data['meal_type']
-        menu = data['menu']
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({'status': 'error', 'message': '요청 형식이 올바르지 않습니다.'}), 400
 
+    try:
+        meal_date = parse_date(data.get('meal_date'))
+    except (ValueError, TypeError):
+        return jsonify({'status': 'error', 'message': '날짜를 확인해 주세요.'}), 400
+
+    meal_type = data.get('meal_type')
+    if meal_type not in MEAL_TYPES:
+        return jsonify({'status': 'error', 'message': '식사 종류를 확인해 주세요.'}), 400
+
+    menu = data.get('menu')
+    if 'menu' not in data or not isinstance(menu, (str, type(None))):
+        return jsonify({'status': 'error', 'message': '메뉴를 확인해 주세요.'}), 400
+
+    try:
         conn = get_db_connection()
-        with conn.cursor() as cursor:
-            cursor.execute("""
-                INSERT INTO meals (meal_date, meal_type, menu) 
-                VALUES (%s, %s, %s)
-                ON DUPLICATE KEY UPDATE menu = %s
-            """, (meal_date, meal_type, menu, menu))
-        conn.commit()
-        conn.close()
-        return jsonify({'status': 'success', 'message': '메뉴가 저장되었습니다.'})
-    except Exception as e:
-        return jsonify({'status': 'error', 'message': str(e)}), 500
+        try:
+            with conn.cursor() as cursor:
+                cursor.execute("""
+                    INSERT INTO meals (meal_date, meal_type, menu) 
+                    VALUES (%s, %s, %s)
+                    ON DUPLICATE KEY UPDATE menu = %s
+                """, (meal_date, meal_type, menu, menu))
+            conn.commit()
+        finally:
+            conn.close()
+    except pymysql.DataError:
+        # 메뉴가 저장할 수 있는 길이를 넘은 경우
+        app.logger.exception('Failed to save meal')
+        return jsonify({'status': 'error', 'message': '메뉴가 너무 길어 저장할 수 없습니다.'}), 400
+    except Exception:
+        app.logger.exception('Failed to save meal')
+        return jsonify({'status': 'error', 'message': '저장에 실패했습니다. 잠시 후 다시 시도해 주세요.'}), 500
+
+    return jsonify({'status': 'success', 'message': '메뉴가 저장되었습니다.'})
 
 @app.route('/api/get_meal', methods=['GET'])
 def get_meal():

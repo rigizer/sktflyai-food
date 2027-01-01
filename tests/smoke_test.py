@@ -72,6 +72,24 @@ check('토큰 없는 저장 거부', request('/api/save_meal', save_body)[0] == 
 check('토큰이 틀린 저장 거부', save(save_body, 'x' + token)[0] == 403)
 check('식단 저장', save(save_body, token)[0] == 200)
 
+for name, value in {
+    '없는 날짜': {'meal_date': '2000-02-30'},
+    '빈 날짜': {'meal_date': ''},
+    '없는 식사 종류': {'meal_type': 'snack'},
+    '목록으로 보낸 식사 종류': {'meal_type': ['lunch']},
+    '글자가 아닌 메뉴': {'menu': ['쌀밥']},
+    '너무 긴 메뉴': {'menu': '밥' * 30000},
+}.items():
+    status, _, body = save(json.dumps(MEAL | value).encode(), token)
+    check(name + ' 저장 거부', status == 400 and json.loads(body)['status'] == 'error')
+check('JSON이 아닌 저장 거부', save(b'{', token)[0] == 400)
+
+for menu in ('', '미운영', '<b>돈까스</b> & 우동 🍜', '안내\r\n\r\n내일은 쉽니다', '밥' * 20000):
+    meal = {'meal_date': '2000-01-04', 'meal_type': 'dinner', 'menu': menu}
+    status = save(json.dumps(meal).encode(), token)[0]
+    body = request('/api/get_meal?date=2000-01-04&type=dinner')[2]
+    check('메뉴 그대로 저장: ' + repr(menu[:12]), status == 200 and json.loads(body)['menu'] == menu)
+
 status, _, body = request('/api/get_meal?date=2000-01-03&type=lunch')
 check('관리자 식단 조회', status == 200 and json.loads(body)['menu'] == MEAL['menu'])
 
